@@ -94,6 +94,9 @@
     .view-option[aria-pressed="true"] { background: #1769aa; color: #fff; }
     .width-option { width: 34px; padding: 0; font-size: 18px; line-height: 1; }
     .width-option:disabled { cursor: default; opacity: .3; }
+    .owner-filter { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--muted); font-size: 12px; font-weight: 700; }
+    .owner-filter select { min-width: 0; max-width: min(260px, 100%); padding: 7px 9px; border: 1px solid #bdc9d0; border-radius: 5px; background: #fff; color: var(--ink); font: inherit; }
+    .owner-filter select:focus-visible, .legend-item:focus-visible { outline: 2px solid #2a8fb9; outline-offset: 2px; }
     .timeline-shell { border: 1px solid #bfcbd2; background: #fff; overflow: auto; max-height: calc(100vh - 190px); }
     .timeline { min-width: calc(var(--label) + var(--weeks) * var(--week)); }
     .timeline-row { display: grid; grid-template-columns: var(--label) repeat(var(--weeks), var(--week)); min-height: 36px; border-bottom: 1px solid #d9e2e7; }
@@ -141,7 +144,8 @@
     .add-activity-row { display: grid; grid-template-columns: var(--label) 1fr; min-height: 38px; border-bottom: 1px solid #d9e2e7; }
     .add-activity-row .sticky-label { padding: 5px 8px; border-right: 1px solid #d9e2e7; }
     .legend { display: flex; flex-wrap: wrap; gap: 7px 16px; padding: 11px 12px; border-top: 3px solid #243c4c; background: #fff; }
-    .legend-item { display: flex; align-items: center; gap: 6px; color: #536670; font-size: 11px; }
+    .legend-item { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: #536670; font-size: 11px; }
+    .legend-item:hover, .legend-item[aria-pressed="true"] { border-color: #2a8fb9; background: rgba(42,143,185,.1); }
     .swatch { width: 13px; height: 13px; background: var(--swatch-fill, var(--swatch)); border: 1px solid rgba(16,37,50,.14); }
     .legend-separator { width: 1px; align-self: stretch; min-height: 20px; background: #d5dfe4; }
     .business-days-table { width: 100%; border-collapse: collapse; }
@@ -193,6 +197,7 @@
     [data-theme="dark"] .btn-primary { color: #fff; background: #1785b5; border-color: #1785b5; }
     [data-theme="dark"] .btn-danger { color: #ffaaaa; border-color: #874b4b; }
     [data-theme="dark"] .view-switch { background: #172229; border-color: #53656f; }
+    [data-theme="dark"] .owner-filter select { background: #172229; border-color: #53656f; }
     [data-theme="dark"] .view-option { color: #b8c7ce; }
     [data-theme="dark"] .view-option:hover { background: #273943; }
     [data-theme="dark"] .view-option[aria-pressed="true"] { color: #fff; background: #1785b5; }
@@ -260,6 +265,7 @@
       .metrics { margin-top: 12px; overflow: auto; }
       .metric { min-width: 82px; }
       .theme-switch { margin-left: auto; }
+      .owner-filter { flex-wrap: wrap; }
       .custom-owner-fields { grid-template-columns: 1fr 74px; }
       .custom-owner-fields .btn { grid-column: 1 / -1; }
       :root { --label: 235px; --week: 58px; }
@@ -271,6 +277,7 @@
       .timeline-shell { max-height: none; overflow: visible; border: 0; }
       .timeline { transform-origin: top left; }
       .riskbar { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      .owner-filter { display: none; }
     }
   </style>
 </head>
@@ -334,6 +341,7 @@
           <button class="view-option width-option" id="decreaseActivityWidth" type="button" title="Diminuir coluna de atividades" aria-label="Diminuir coluna de atividades">−</button>
           <button class="view-option width-option" id="increaseActivityWidth" type="button" title="Aumentar coluna de atividades" aria-label="Aumentar coluna de atividades">＋</button>
         </div>
+        <div class="owner-filter"><label for="ownerFilter">Filtrar por índice</label><select id="ownerFilter"><option value="">Todos os responsáveis</option></select></div>
         <div class="view-switch" role="group" aria-label="Escala de tempo">
           <button class="view-option" id="viewDay" type="button" aria-pressed="false">Diário</button>
           <button class="view-option" id="viewWeek" type="button" aria-pressed="true">Semanal</button>
@@ -451,6 +459,8 @@
     projects.forEach(syncProjectRange);
     const escapeHtml = value => String(value).replace(/[&<>'"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;"}[c]));
     let dirtyTimer;
+    let ownerFilter = "";
+    let ownerFilterProjectId = currentId;
     let timelineView = ["day","week","month","quarter"].includes(localStorage.getItem("cronograma-timeline-view")) ? localStorage.getItem("cronograma-timeline-view") : "week";
     let activityLabelWidth = clamp(Number(localStorage.getItem("cronograma-activity-width")) || 300, 220, 620);
 
@@ -496,8 +506,6 @@
       if(!Array.isArray(activity.ranges)){if(hasDaily)activity.ranges=Number(activity.endDay)<Number(activity.startDay)?[]:[[Number(activity.startDay),Number(activity.endDay)]];else if(Number(activity.end)<Number(activity.start))activity.ranges=[];else activity.ranges=[[(Number(activity.start)||0)*7,((Number(activity.end)||0)+1)*7-1]];}
       activity.ranges=normalizeDayRanges(activity.ranges,maxDay);
       if(activity.ranges.length){activity.startDay=activity.ranges[0][0];activity.endDay=activity.ranges.at(-1)[1];}else{activity.startDay=0;activity.endDay=-1;}
-      
-      
       if(activity.endDay<activity.startDay){activity.start=0;activity.end=-1;}else{activity.start=Math.floor(activity.startDay/7);activity.end=Math.floor(activity.endDay/7);}
       return activity;
     }
@@ -622,27 +630,45 @@
       $("projectList").innerHTML = projects.map(p => `<button class="project-item ${p.id===currentId?"active":""}" data-project="${p.id}"><strong>${escapeHtml(p.name)}</strong><span>${durationWeeksForRange(p.startDate,p.endDate)} semanas · ${escapeHtml(p.version || "Sem versão")}</span></button>`).join("");
       document.querySelectorAll("[data-project]").forEach(btn => btn.onclick = () => { currentId = btn.dataset.project; setInputs(); render(); save(); });
     }
+    function visibleActivities(module, owners) {
+      return module.activities.filter(activity => !ownerFilter || (owners[activity.owner] ? activity.owner : inferOwner(activity)) === ownerFilter);
+    }
+    function renderOwnerFilter(p, owners) {
+      if (ownerFilterProjectId !== p.id || (ownerFilter && !Object.hasOwn(owners, ownerFilter))) {
+        ownerFilter = "";
+        ownerFilterProjectId = p.id;
+      }
+      const select = $("ownerFilter");
+      select.innerHTML = '<option value="">Todos os responsáveis</option>' + Object.entries(owners).map(([id, owner]) => `<option value="${escapeHtml(id)}">${escapeHtml(owner.label)}</option>`).join("");
+      select.value = ownerFilter;
+    }
+    function setOwnerFilter(id) {
+      ownerFilter = id;
+      renderTimeline();
+    }
     function renderTimeline() {
       const p=project(),owners=ownerCatalog(p),periods=timelinePeriods(p,timelineView),timeline=$("timeline"),columnWidth=timelineView==="day"?46:timelineView==="week"?68:timelineView==="month"?106:154;
+      renderOwnerFilter(p, owners);
       document.documentElement.style.setProperty("--weeks",periods.length); document.documentElement.style.setProperty("--week",`${columnWidth}px`);
       const scaleLabel=timelineView==="day"?"Dia":timelineView==="week"?"Semana ISO":timelineView==="month"?"Mês":"Trimestre";
       const groups=periodSegments(periods).map(segment=>`<div class="month" style="grid-column:${segment.start+2} / span ${segment.count}">${escapeHtml(segment.label)}</div>`).join("");
       let html=`<div class="timeline-row month-row"><div class="sticky-label"></div>${groups}</div>`;
       html+=`<div class="timeline-row week-row"><div class="sticky-label">Atividade / ${scaleLabel}</div>${periods.map(period=>`<div class="week-head">${period.label}</div>`).join("")}</div>`;
       html+=`<div class="timeline-row days-row"><div class="sticky-label">Dias úteis (* feriado nacional)</div>${periods.map(period=>{const title=period.holidays.map(h=>`${h.name} (${formatDate(h.date)})`).join(" · ");return `<div class="day-cell ${period.holidays.length?"holiday":""}" ${title?`title="${escapeHtml(title)}"`:""}>${period.businessDays}${period.holidays.length?"*":""}</div>`;}).join("")}</div>`;
-      p.modules.forEach((module, moduleIndex) => {
-        html += `<div class="timeline-row"><div class="module-head" style="--module-color:${module.color}"><button data-collapse="${module.id}" aria-label="${module.collapsed?"Expandir":"Recolher"} módulo">${module.collapsed?"＋":"−"}</button><strong>${escapeHtml(module.code)} · ${escapeHtml(module.name)}</strong><span>${module.activities.length} atividades</span><div class="module-actions"><button data-add="${module.id}" title="Adicionar atividade" aria-label="Adicionar atividade">＋</button><button data-edit-module="${module.id}" title="Editar módulo" aria-label="Editar módulo">✎</button><button data-duplicate-module="${module.id}" title="Duplicar módulo" aria-label="Duplicar módulo">⧉</button><button data-remove-module="${module.id}" title="Excluir módulo" aria-label="Excluir módulo">×</button></div></div></div>`;
+      p.modules.forEach(module => {
+        const activities = visibleActivities(module, owners);
+        html += `<div class="timeline-row"><div class="module-head" style="--module-color:${module.color}"><button data-collapse="${module.id}" aria-label="${module.collapsed?"Expandir":"Recolher"} módulo">${module.collapsed?"＋":"−"}</button><strong>${escapeHtml(module.code)} · ${escapeHtml(module.name)}</strong><span>${ownerFilter ? `${activities.length} / ${module.activities.length}` : module.activities.length} atividades</span><div class="module-actions"><button data-add="${module.id}" title="Adicionar atividade" aria-label="Adicionar atividade">＋</button><button data-edit-module="${module.id}" title="Editar módulo" aria-label="Editar módulo">✎</button><button data-duplicate-module="${module.id}" title="Duplicar módulo" aria-label="Duplicar módulo">⧉</button><button data-remove-module="${module.id}" title="Excluir módulo" aria-label="Excluir módulo">×</button></div></div></div>`;
         if (!module.collapsed) {
-          module.activities.forEach((activity, activityIndex) => {
+          activities.forEach((activity, activityIndex) => {
             const ownerKey = owners[activity.owner] ? activity.owner : inferOwner(activity); const owner = owners[ownerKey];
             const status=activity.completed?"completed":activity.critical?"critical":"normal";
             const statusAction=status==="normal"?"Marcar como atividade crítica":status==="critical"?"Marcar atividade como concluída":"Remover marcação de conclusão";
-            html += `<div class="timeline-row activity ${status==="critical"?"is-critical":status==="completed"?"is-completed":""}" style="--module-color:${module.color};--activity-color:${owner.color};--activity-fill:${owner.fill}"><div class="sticky-label activity-label"><button class="activity-code ${status}" data-activity-status="${module.id}|${activity.id}" aria-pressed="${status!=="normal"}" title="${statusAction}" aria-label="${statusAction}"><span>${escapeHtml(module.code)}</span><i class="critical-mark" aria-hidden="true">!</i><i class="completion-mark" aria-hidden="true">✓</i></button><input class="activity-name" data-name="${module.id}|${activity.id}" value="${escapeHtml(activity.name)}" title="${escapeHtml(activity.name)}" aria-label="Nome da atividade"><span class="activity-actions"><button class="move-activity" data-move-activity="${module.id}|${activity.id}|-1" title="Mover para cima" aria-label="Mover atividade para cima" ${activityIndex===0?"disabled":""}>↑</button><button class="move-activity" data-move-activity="${module.id}|${activity.id}|1" title="Mover para baixo" aria-label="Mover atividade para baixo" ${activityIndex===module.activities.length-1?"disabled":""}>↓</button><button class="edit-activity" data-edit-activity="${module.id}|${activity.id}" title="Editar atividade" aria-label="Editar atividade">✎</button><button class="remove-activity" data-remove="${module.id}|${activity.id}" title="Excluir atividade" aria-label="Excluir atividade">×</button></span></div>${periods.map(period=>{const active=activityOverlapsPeriod(activity,period.startDay,period.endDay);return `<button class="slot ${active?"active":""} ${period.holidays.length?"holiday-column":""}" data-slot="${module.id}|${activity.id}|${period.startDay}|${period.endDay}" aria-label="${escapeHtml(period.ariaLabel)}: ${active?"ativa":"inativa"}; ${escapeHtml(owner.label)}"></button>`;}).join("")}</div>`;
+            html += `<div class="timeline-row activity ${status==="critical"?"is-critical":status==="completed"?"is-completed":""}" style="--module-color:${module.color};--activity-color:${owner.color};--activity-fill:${owner.fill}"><div class="sticky-label activity-label"><button class="activity-code ${status}" data-activity-status="${module.id}|${activity.id}" aria-pressed="${status!=="normal"}" title="${statusAction}" aria-label="${statusAction}"><span>${escapeHtml(module.code)}</span><i class="critical-mark" aria-hidden="true">!</i><i class="completion-mark" aria-hidden="true">✓</i></button><input class="activity-name" data-name="${module.id}|${activity.id}" value="${escapeHtml(activity.name)}" title="${escapeHtml(activity.name)}" aria-label="Nome da atividade"><span class="activity-actions"><button class="move-activity" data-move-activity="${module.id}|${activity.id}|-1" title="Mover para cima" aria-label="Mover atividade para cima" ${activityIndex===0?"disabled":""}>↑</button><button class="move-activity" data-move-activity="${module.id}|${activity.id}|1" title="Mover para baixo" aria-label="Mover atividade para baixo" ${activityIndex===activities.length-1?"disabled":""}>↓</button><button class="edit-activity" data-edit-activity="${module.id}|${activity.id}" title="Editar atividade" aria-label="Editar atividade">✎</button><button class="remove-activity" data-remove="${module.id}|${activity.id}" title="Excluir atividade" aria-label="Excluir atividade">×</button></span></div>${periods.map(period=>{const active=activityOverlapsPeriod(activity,period.startDay,period.endDay);return `<button class="slot ${active?"active":""} ${period.holidays.length?"holiday-column":""}" data-slot="${module.id}|${activity.id}|${period.startDay}|${period.endDay}" aria-label="${escapeHtml(period.ariaLabel)}: ${active?"ativa":"inativa"}; ${escapeHtml(owner.label)}"></button>`;}).join("")}</div>`;
           });
           html += `<div class="add-activity-row"><div class="sticky-label"><button class="btn" data-add="${module.id}">＋ Adicionar atividade</button></div><div></div></div>`;
         }
       });
-      html += `<div class="legend">${Object.values(owners).map(owner => `<span class="legend-item"><i class="swatch" style="--swatch:${owner.color};--swatch-fill:${owner.fill}"></i>${escapeHtml(owner.label)}</span>`).join("")}<button class="btn" id="addModule">＋ Adicionar módulo</button></div>`;
+      html += `<div class="legend">${Object.entries(owners).map(([id, owner]) => `<button type="button" class="legend-item" data-owner-filter="${escapeHtml(id)}" aria-pressed="${ownerFilter === id}" title="Filtrar por ${escapeHtml(owner.label)}"><i class="swatch" style="--swatch:${owner.color};--swatch-fill:${owner.fill}"></i>${escapeHtml(owner.label)}</button>`).join("")}<button class="btn" id="addModule">＋ Adicionar módulo</button></div>`;
       timeline.innerHTML = html;
       wireTimelineEvents();
     }
@@ -658,12 +684,17 @@
       document.querySelectorAll("[data-remove]").forEach(btn => btn.onclick = () => { const [mid,aid]=btn.dataset.remove.split("|"); const m=project().modules.find(x=>x.id===mid); m.activities=m.activities.filter(a=>a.id!==aid); markDirty(); render(); });
       document.querySelectorAll("[data-name]").forEach(input => input.onchange = () => { const [mid,aid]=input.dataset.name.split("|"); project().modules.find(x=>x.id===mid).activities.find(a=>a.id===aid).name=input.value; markDirty(); render(); });
       document.querySelectorAll("[data-slot]").forEach(btn => btn.onclick = () => toggleSlot(btn.dataset.slot));
+      document.querySelectorAll("[data-owner-filter]").forEach(btn => btn.onclick = () => setOwnerFilter(ownerFilter === btn.dataset.ownerFilter ? "" : btn.dataset.ownerFilter));
       $("addModule").onclick = () => openModuleDialog();
     }
     function moveActivity(moduleId, activityId, direction) {
       const module=project().modules.find(item=>item.id===moduleId); if(!module)return;
-      const from=module.activities.findIndex(item=>item.id===activityId),to=from+direction; if(from<0||to<0||to>=module.activities.length)return;
-      const [activity]=module.activities.splice(from,1); module.activities.splice(to,0,activity); markDirty(); renderTimeline();
+      const activities = visibleActivities(module, ownerCatalog(project()));
+      const from = activities.findIndex(item => item.id === activityId), to = from + direction;
+      if (from < 0 || to < 0 || to >= activities.length) return;
+      const a = module.activities.indexOf(activities[from]), b = module.activities.indexOf(activities[to]);
+      [module.activities[a], module.activities[b]] = [module.activities[b], module.activities[a]];
+      markDirty(); renderTimeline();
     }
     function openModuleDialog(moduleId = "") {
       const module = moduleId ? project().modules.find(item => item.id === moduleId) : null;
@@ -688,12 +719,6 @@
     function toggleSlot(value) {
       const [mid,aid,startText,endText]=value.split("|"); const periodStart=Number(startText),periodEnd=Number(endText??startText); const a=project().modules.find(x=>x.id===mid).activities.find(x=>x.id===aid);
       toggleActivityPeriod(a,periodStart,periodEnd,project());
-      
-      
-      
-      
-      
-      
       markDirty(); renderTimeline();
     }
     function addActivity(moduleId) { openActivityDialog(moduleId); }
@@ -702,7 +727,7 @@
       $("activityModuleId").value=moduleId; $("activityEditId").value=activity?.id||"";
       $("activityDialogTitle").textContent=activity?"Editar atividade":"Adicionar atividade"; $("confirmActivity").textContent=activity?"Salvar alterações":"Adicionar";
       $("newActivityName").value=activity?.name||"";
-      populateOwnerOptions(activity?.owner||"yamaha"); $("customOwnerFields").hidden=true; $("ownerEditId").value=""; $("newOwnerName").value=""; $("newOwnerColor").value="#5b6670"; $("confirmNewOwner").textContent="Adicionar";
+      populateOwnerOptions(activity?.owner||ownerFilter||"yamaha"); $("customOwnerFields").hidden=true; $("ownerEditId").value=""; $("newOwnerName").value=""; $("newOwnerColor").value="#5b6670"; $("confirmNewOwner").textContent="Adicionar";
       $("activityDialog").showModal();
       setTimeout(() => $("newActivityName").focus(), 0);
     }
@@ -782,6 +807,7 @@
     $("viewWeek").onclick=()=>setTimelineView("week");
     $("viewMonth").onclick=()=>setTimelineView("month");
     $("viewQuarter").onclick=()=>setTimelineView("quarter");
+    $("ownerFilter").onchange=event=>setOwnerFilter(event.target.value);
     $("decreaseActivityWidth").onclick=()=>setActivityLabelWidth(activityLabelWidth-40);
     $("increaseActivityWidth").onclick=()=>setActivityLabelWidth(activityLabelWidth+40);
     function setSidebarCollapsed(collapsed) { $("workspace").classList.toggle("sidebar-collapsed",collapsed); $("sidebarToggle").setAttribute("aria-expanded",String(!collapsed)); $("sidebarToggle").setAttribute("aria-label",collapsed?"Exibir painel lateral":"Recolher painel lateral"); $("sidebarToggle").title=collapsed?"Exibir painel lateral":"Recolher painel lateral"; localStorage.setItem("cronograma-sidebar-collapsed",String(collapsed)); }
