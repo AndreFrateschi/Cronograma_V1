@@ -422,7 +422,7 @@
         <button class="btn" id="cancelIndexDelete" type="button">Cancelar</button>
       </div>
     </div>
-    <div class="dialog-actions"><button class="btn close-dialog" type="button">Fechar</button></div>
+    <div class="dialog-actions"><button class="btn" id="closeIndexManager" type="button">Fechar</button></div>
   </dialog>
   <dialog id="businessDaysDialog">
     <form method="dialog">
@@ -934,6 +934,7 @@
     $("viewQuarter").onclick=()=>setTimelineView("quarter");
     $("ownerFilter").onchange=event=>setOwnerFilter(event.target.value);
     $("manageIndexesTop").onclick = openIndexManager;
+    $("closeIndexManager").onclick = () => $("indexDialog").close();
     $("addIndex").onclick = () => openIndexEditor();
     $("indexTwoColors").onchange = () => { $("indexSecondaryColor").disabled = !$("indexTwoColors").checked; };
     $("saveIndex").onclick = () => {
