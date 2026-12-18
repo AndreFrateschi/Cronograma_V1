@@ -168,6 +168,15 @@
     .close-dialog { border: 0; background: transparent; color: #fff; font-size: 20px; }
     .owner-picker { display: grid; grid-template-columns: minmax(0, 1fr) 36px 36px; gap: 7px; }
     .owner-picker .btn { width: 36px; min-height: 36px; padding: 0; font-size: 18px; }
+    .index-list { display: grid; gap: 6px; max-height: 260px; overflow: auto; margin-bottom: 12px; }
+    .index-row { display: grid; grid-template-columns: 16px minmax(0,1fr) auto 32px 32px; align-items: center; gap: 8px; padding: 6px; border-bottom: 1px solid var(--line); }
+    .index-row strong { overflow-wrap: anywhere; }
+    .index-row small { color: inherit; opacity: .75; }
+    .index-row .btn { padding: 0; min-height: 30px; }
+    .index-editor { margin-top: 12px; }
+    .index-editor[hidden] { display: none; }
+    .index-editor .field-row { grid-template-columns: minmax(0,1fr) 74px 90px; }
+    .index-editor .field input[type="color"] { min-height: 36px; padding: 3px; }
     .custom-owner-fields { display: grid; grid-template-columns: minmax(0, 1fr) 74px auto; align-items: end; gap: 9px; margin-top: 10px; padding: 11px; border: 1px solid #ccd8de; background: #f4f7f8; }
     .custom-owner-fields[hidden] { display: none; }
     .custom-owner-fields .field { margin: 0; }
@@ -197,7 +206,9 @@
     [data-theme="dark"] .btn-primary { color: #fff; background: #1785b5; border-color: #1785b5; }
     [data-theme="dark"] .btn-danger { color: #ffaaaa; border-color: #874b4b; }
     [data-theme="dark"] .view-switch { background: #172229; border-color: #53656f; }
-    [data-theme="dark"] .owner-filter select { background: #172229; border-color: #53656f; }
+    [data-theme="dark"] .owner-filter { color: #e5edf1; }
+    [data-theme="dark"] .owner-filter select { color: #f1f6f8; background: #172229; border-color: #53656f; }
+    [data-theme="dark"] .owner-filter select option { color: #f1f6f8; background: #172229; }
     [data-theme="dark"] .view-option { color: #b8c7ce; }
     [data-theme="dark"] .view-option:hover { background: #273943; }
     [data-theme="dark"] .view-option[aria-pressed="true"] { color: #fff; background: #1785b5; }
@@ -341,7 +352,7 @@
           <button class="view-option width-option" id="decreaseActivityWidth" type="button" title="Diminuir coluna de atividades" aria-label="Diminuir coluna de atividades">−</button>
           <button class="view-option width-option" id="increaseActivityWidth" type="button" title="Aumentar coluna de atividades" aria-label="Aumentar coluna de atividades">＋</button>
         </div>
-        <div class="owner-filter"><label for="ownerFilter">Filtrar por índice</label><select id="ownerFilter"><option value="">Todos os responsáveis</option></select></div>
+        <div class="owner-filter"><label for="ownerFilter">Filtrar por índice</label><select id="ownerFilter"><option value="">Todos os responsáveis</option></select><button class="btn" id="manageIndexesTop" type="button">Gerenciar índices</button></div>
         <div class="view-switch" role="group" aria-label="Escala de tempo">
           <button class="view-option" id="viewDay" type="button" aria-pressed="false">Diário</button>
           <button class="view-option" id="viewWeek" type="button" aria-pressed="true">Semanal</button>
@@ -388,6 +399,31 @@
       <div class="dialog-actions"><button class="btn" value="cancel">Cancelar</button><button class="btn btn-primary" id="confirmActivity" value="default">Adicionar</button></div>
     </form>
   </dialog>
+  <dialog id="indexDialog">
+    <div class="dialog-head"><h2>Gerenciar índices</h2><button class="close-dialog" type="button" aria-label="Fechar">×</button></div>
+    <div class="dialog-body">
+      <div class="index-list" id="indexList"></div>
+      <button class="btn" id="addIndex" type="button">＋ Adicionar índice</button>
+      <div class="index-editor" id="indexEditor" hidden>
+        <input type="hidden" id="indexEditId" />
+        <div class="field"><label for="indexName">Nome do índice</label><input id="indexName" /></div>
+        <div class="field-row">
+          <div class="field"><label for="indexColor">Cor principal</label><input id="indexColor" type="color" value="#1769aa" /></div>
+          <div class="field"><label for="indexTwoColors">Duas cores</label><input id="indexTwoColors" type="checkbox" /></div>
+          <div class="field"><label for="indexSecondaryColor">Cor secundária</label><input id="indexSecondaryColor" type="color" value="#e20074" disabled /></div>
+        </div>
+        <button class="btn btn-primary" id="saveIndex" type="button">Salvar índice</button>
+      </div>
+      <div class="index-editor" id="indexDelete" hidden>
+        <input type="hidden" id="indexDeleteId" />
+        <p id="indexDeleteText"></p>
+        <div class="field"><label for="indexReplacement">Transferir atividades para</label><select id="indexReplacement"></select></div>
+        <button class="btn btn-danger" id="confirmIndexDelete" type="button">Excluir índice</button>
+        <button class="btn" id="cancelIndexDelete" type="button">Cancelar</button>
+      </div>
+    </div>
+    <div class="dialog-actions"><button class="btn close-dialog" type="button">Fechar</button></div>
+  </dialog>
   <dialog id="businessDaysDialog">
     <form method="dialog">
       <div class="dialog-head"><h2>Dias úteis por mês</h2><button class="close-dialog" value="cancel" aria-label="Fechar">×</button></div>
@@ -419,12 +455,13 @@
       risk: { label: "Risco", color: "#c91f26" }
     };
     const OWNERS = {
-      tsystems: { label: "Itens da T-Systems", color: "#e20074" },
-      yamaha: { label: "Itens da Yamaha", color: "#1769aa" },
-      shared: { label: "Itens da T-Systems e Yamaha", color: "#e20074", secondaryColor: "#1769aa" },
-      yamaha_tsystems: { label: "Itens da Yamaha e T-Systems", color: "#1769aa", secondaryColor: "#e20074" }
+      tsystems: { label: "Equipe A", color: "#e20074" },
+      yamaha: { label: "Equipe B", color: "#1769aa" },
+      shared: { label: "Equipe A e B", color: "#e20074", secondaryColor: "#1769aa" },
+      yamaha_tsystems: { label: "Equipe B e A", color: "#1769aa", secondaryColor: "#e20074" }
     };
     const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+    const MAX_PROJECT_WEEKS = 520;
     const NATIONAL_HOLIDAYS = [
       [0,1,"Confraternização Universal"],[3,21,"Tiradentes"],[4,1,"Dia Mundial do Trabalho"],
       [8,7,"Independência do Brasil"],[9,12,"Nossa Senhora Aparecida"],[10,2,"Finados"],
@@ -493,7 +530,7 @@
     function addDays(date, days) { const d = new Date(date); d.setDate(d.getDate() + days); return d; }
     function dateFromInput(value) { return new Date(value + "T12:00:00"); }
     function toInputDate(date) { return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`; }
-    function deriveEndDate(startDate, weeks) { return toInputDate(addDays(monday(startDate), (clamp(Number(weeks)||18, 1, 104) * 7) - 1)); }
+    function deriveEndDate(startDate, weeks) { return toInputDate(addDays(monday(startDate), (clamp(Number(weeks)||18, 1, MAX_PROJECT_WEEKS) * 7) - 1)); }
     function timelineWeeksForRange(startDate, endDate) { return Math.ceil(((dateFromInput(endDate) - monday(startDate)) / 86400000 + 1) / 7); }
     function durationWeeksForRange(startDate, endDate) { return Math.ceil(((dateFromInput(endDate) - dateFromInput(startDate)) / 86400000 + 1) / 7); }
     function timelineDayCount(item) { return Math.floor((dateFromInput(item.endDate)-monday(item.startDate))/86400000)+1; }
@@ -518,19 +555,39 @@
     }
     function syncProjectRange(item) {
       item.endDate = /^\d{4}-\d{2}-\d{2}$/.test(item.endDate || "") ? item.endDate : deriveEndDate(item.startDate, item.weeks);
-      item.weeks = clamp(timelineWeeksForRange(item.startDate, item.endDate), 1, 104);
-      item.owners = normalizeOwnerList(item.owners); item.ownerOverrides=normalizeOwnerOverrides(item.ownerOverrides); const owners = ownerCatalog(item);
-      item.modules?.forEach(module => module.activities?.forEach(activity => {activity.owner=owners[activity.owner]?activity.owner:inferOwner(activity);syncActivityPrecision(activity,item);}));
+      item.weeks = timelineWeeksForRange(item.startDate, item.endDate);
+      initializeOwners(item);
+      const owners = ownerCatalog(item);
+      item.modules?.forEach(module => module.activities?.forEach(activity => {activity.owner=resolveOwner(activity,owners);syncActivityPrecision(activity,item);}));
       return item;
     }
     function normalizeOwnerList(items) {
       if (!Array.isArray(items)) return [];
-      const seen = new Set(Object.keys(OWNERS));
+      const seen = new Set();
       return items.filter(item => item && typeof item === "object" && typeof item.id === "string" && typeof item.label === "string" && /^#[0-9a-f]{6}$/i.test(item.color || "") && !seen.has(item.id) && seen.add(item.id)).map(item => ({ id:item.id, label:item.label.trim() || "Responsável personalizado", color:item.color, secondaryColor:/^#[0-9a-f]{6}$/i.test(item.secondaryColor||"")?item.secondaryColor:undefined }));
     }
     function normalizeOwnerOverrides(value) { const result={}; if(!value||typeof value!=="object")return result; Object.entries(value).forEach(([id,override])=>{if(OWNERS[id]&&override&&typeof override.label==="string"&&/^#[0-9a-f]{6}$/i.test(override.color||""))result[id]={label:override.label.trim()||OWNERS[id].label,color:override.color};}); return result; }
     function decorateOwner(owner) { return {...owner,fill:owner.secondaryColor?`linear-gradient(90deg, ${owner.color} 0 50%, ${owner.secondaryColor} 50% 100%)`:owner.color}; }
-    function ownerCatalog(item) { const overrides=normalizeOwnerOverrides(item?.ownerOverrides); const builtIns=Object.entries(OWNERS).map(([id,owner])=>[id,decorateOwner({...owner,...overrides[id]})]); const custom=normalizeOwnerList(item?.owners).map(owner=>[owner.id,decorateOwner(owner)]); return Object.fromEntries([...builtIns,...custom]); }
+    function initializeOwners(item) {
+      if (item.ownerCatalogVersion === 1) {
+        item.owners = normalizeOwnerList(item.owners);
+      } else {
+        const overrides = normalizeOwnerOverrides(item.ownerOverrides);
+        const existing = Array.isArray(item.owners) ? item.owners : [];
+        const specialized = ["quality", "automation", "production"].every(id => existing.some(owner => owner?.id === id));
+        const presets = specialized ? [] : Object.entries(OWNERS).map(([id, owner]) => ({id, ...owner, ...overrides[id]}));
+        item.owners = normalizeOwnerList([...presets, ...(Array.isArray(item.owners) ? item.owners : [])]);
+        item.ownerCatalogVersion = 1;
+      }
+      delete item.ownerOverrides;
+      if (!item.owners.length) item.owners.push({id: "unassigned", label: "Sem responsável", color: "#64748b"});
+    }
+    function ownerCatalog(item) { return Object.fromEntries(item.owners.map(owner => [owner.id, decorateOwner(owner)])); }
+    function resolveOwner(activity, owners) {
+      if (Object.hasOwn(owners, activity?.owner)) return activity.owner;
+      const inferred = inferOwner(activity);
+      return Object.hasOwn(owners, inferred) ? inferred : Object.keys(owners)[0];
+    }
     function inferOwner(activity) {
       const text = `${activity?.name || ""} ${activity?.type || ""}`.toLocaleLowerCase("pt-BR");
       if (/\bts\b|t-systems|t systems|desenvolvimento/.test(text)) return "tsystems";
@@ -631,7 +688,7 @@
       document.querySelectorAll("[data-project]").forEach(btn => btn.onclick = () => { currentId = btn.dataset.project; setInputs(); render(); save(); });
     }
     function visibleActivities(module, owners) {
-      return module.activities.filter(activity => !ownerFilter || (owners[activity.owner] ? activity.owner : inferOwner(activity)) === ownerFilter);
+      return module.activities.filter(activity => !ownerFilter || resolveOwner(activity, owners) === ownerFilter);
     }
     function renderOwnerFilter(p, owners) {
       if (ownerFilterProjectId !== p.id || (ownerFilter && !Object.hasOwn(owners, ownerFilter))) {
@@ -660,7 +717,7 @@
         html += `<div class="timeline-row"><div class="module-head" style="--module-color:${module.color}"><button data-collapse="${module.id}" aria-label="${module.collapsed?"Expandir":"Recolher"} módulo">${module.collapsed?"＋":"−"}</button><strong>${escapeHtml(module.code)} · ${escapeHtml(module.name)}</strong><span>${ownerFilter ? `${activities.length} / ${module.activities.length}` : module.activities.length} atividades</span><div class="module-actions"><button data-add="${module.id}" title="Adicionar atividade" aria-label="Adicionar atividade">＋</button><button data-edit-module="${module.id}" title="Editar módulo" aria-label="Editar módulo">✎</button><button data-duplicate-module="${module.id}" title="Duplicar módulo" aria-label="Duplicar módulo">⧉</button><button data-remove-module="${module.id}" title="Excluir módulo" aria-label="Excluir módulo">×</button></div></div></div>`;
         if (!module.collapsed) {
           activities.forEach((activity, activityIndex) => {
-            const ownerKey = owners[activity.owner] ? activity.owner : inferOwner(activity); const owner = owners[ownerKey];
+            const ownerKey = resolveOwner(activity, owners); const owner = owners[ownerKey];
             const status=activity.completed?"completed":activity.critical?"critical":"normal";
             const statusAction=status==="normal"?"Marcar como atividade crítica":status==="critical"?"Marcar atividade como concluída":"Remover marcação de conclusão";
             html += `<div class="timeline-row activity ${status==="critical"?"is-critical":status==="completed"?"is-completed":""}" style="--module-color:${module.color};--activity-color:${owner.color};--activity-fill:${owner.fill}"><div class="sticky-label activity-label"><button class="activity-code ${status}" data-activity-status="${module.id}|${activity.id}" aria-pressed="${status!=="normal"}" title="${statusAction}" aria-label="${statusAction}"><span>${escapeHtml(module.code)}</span><i class="critical-mark" aria-hidden="true">!</i><i class="completion-mark" aria-hidden="true">✓</i></button><input class="activity-name" data-name="${module.id}|${activity.id}" value="${escapeHtml(activity.name)}" title="${escapeHtml(activity.name)}" aria-label="Nome da atividade"><span class="activity-actions"><button class="move-activity" data-move-activity="${module.id}|${activity.id}|-1" title="Mover para cima" aria-label="Mover atividade para cima" ${activityIndex===0?"disabled":""}>↑</button><button class="move-activity" data-move-activity="${module.id}|${activity.id}|1" title="Mover para baixo" aria-label="Mover atividade para baixo" ${activityIndex===activities.length-1?"disabled":""}>↓</button><button class="edit-activity" data-edit-activity="${module.id}|${activity.id}" title="Editar atividade" aria-label="Editar atividade">✎</button><button class="remove-activity" data-remove="${module.id}|${activity.id}" title="Excluir atividade" aria-label="Excluir atividade">×</button></span></div>${periods.map(period=>{const active=activityOverlapsPeriod(activity,period.startDay,period.endDay);return `<button class="slot ${active?"active":""} ${period.holidays.length?"holiday-column":""}" data-slot="${module.id}|${activity.id}|${period.startDay}|${period.endDay}" aria-label="${escapeHtml(period.ariaLabel)}: ${active?"ativa":"inativa"}; ${escapeHtml(owner.label)}"></button>`;}).join("")}</div>`;
@@ -668,7 +725,7 @@
           html += `<div class="add-activity-row"><div class="sticky-label"><button class="btn" data-add="${module.id}">＋ Adicionar atividade</button></div><div></div></div>`;
         }
       });
-      html += `<div class="legend">${Object.entries(owners).map(([id, owner]) => `<button type="button" class="legend-item" data-owner-filter="${escapeHtml(id)}" aria-pressed="${ownerFilter === id}" title="Filtrar por ${escapeHtml(owner.label)}"><i class="swatch" style="--swatch:${owner.color};--swatch-fill:${owner.fill}"></i>${escapeHtml(owner.label)}</button>`).join("")}<button class="btn" id="addModule">＋ Adicionar módulo</button></div>`;
+      html += `<div class="legend">${Object.entries(owners).map(([id, owner]) => `<button type="button" class="legend-item" data-owner-filter="${escapeHtml(id)}" aria-pressed="${ownerFilter === id}" title="Filtrar por ${escapeHtml(owner.label)}"><i class="swatch" style="--swatch:${owner.color};--swatch-fill:${owner.fill}"></i>${escapeHtml(owner.label)}</button>`).join("")}<button class="btn" id="manageIndexesFooter" type="button">Gerenciar índices</button><button class="btn" id="addModule">＋ Adicionar módulo</button></div>`;
       timeline.innerHTML = html;
       wireTimelineEvents();
     }
@@ -686,6 +743,7 @@
       document.querySelectorAll("[data-slot]").forEach(btn => btn.onclick = () => toggleSlot(btn.dataset.slot));
       document.querySelectorAll("[data-owner-filter]").forEach(btn => btn.onclick = () => setOwnerFilter(ownerFilter === btn.dataset.ownerFilter ? "" : btn.dataset.ownerFilter));
       $("addModule").onclick = () => openModuleDialog();
+      $("manageIndexesFooter").onclick = openIndexManager;
     }
     function moveActivity(moduleId, activityId, direction) {
       const module=project().modules.find(item=>item.id===moduleId); if(!module)return;
@@ -727,19 +785,83 @@
       $("activityModuleId").value=moduleId; $("activityEditId").value=activity?.id||"";
       $("activityDialogTitle").textContent=activity?"Editar atividade":"Adicionar atividade"; $("confirmActivity").textContent=activity?"Salvar alterações":"Adicionar";
       $("newActivityName").value=activity?.name||"";
-      populateOwnerOptions(activity?.owner||ownerFilter||"yamaha"); $("customOwnerFields").hidden=true; $("ownerEditId").value=""; $("newOwnerName").value=""; $("newOwnerColor").value="#5b6670"; $("confirmNewOwner").textContent="Adicionar";
+      populateOwnerOptions(activity?.owner||ownerFilter); $("customOwnerFields").hidden=true; $("ownerEditId").value=""; $("newOwnerName").value=""; $("newOwnerColor").value="#5b6670"; $("confirmNewOwner").textContent="Adicionar";
       $("activityDialog").showModal();
       setTimeout(() => $("newActivityName").focus(), 0);
     }
-    function populateOwnerOptions(selected = "yamaha") {
+    function populateOwnerOptions(selected = "") {
       const owners = ownerCatalog(project());
       $("newActivityOwner").innerHTML = Object.entries(owners).map(([value,owner]) => `<option value="${escapeHtml(value)}">${escapeHtml(owner.label)}</option>`).join("");
-      $("newActivityOwner").value = owners[selected] ? selected : "yamaha";
+      $("newActivityOwner").value = Object.hasOwn(owners, selected) ? selected : Object.keys(owners)[0];
     }
     function openOwnerEditor(ownerId = "") {
       const owner=ownerId?ownerCatalog(project())[ownerId]:null; $("ownerEditId").value=ownerId;
       $("newOwnerName").value=owner?.label||""; $("newOwnerColor").value=owner?.color||"#5b6670"; $("confirmNewOwner").textContent=owner?"Salvar":"Adicionar";
       $("customOwnerFields").hidden=false; setTimeout(()=>$("newOwnerName").focus(),0);
+    }
+    function indexActivities(id) {
+      return project().modules.flatMap(module => module.activities).filter(activity => activity.owner === id);
+    }
+    function renderIndexList() {
+      const owners = Object.entries(ownerCatalog(project()));
+      $("indexList").innerHTML = owners.map(([id, owner]) => `<div class="index-row"><i class="swatch" style="--swatch-fill:${owner.fill}"></i><strong>${escapeHtml(owner.label)}</strong><small>${indexActivities(id).length} ativ.</small><button class="btn" type="button" data-index-edit="${escapeHtml(id)}" aria-label="Editar ${escapeHtml(owner.label)}" title="Editar índice">✎</button><button class="btn btn-danger" type="button" data-index-delete="${escapeHtml(id)}" aria-label="Excluir ${escapeHtml(owner.label)}" title="${owners.length === 1 ? 'Mantenha pelo menos um índice' : 'Excluir índice'}" ${owners.length === 1 ? 'disabled' : ''}>×</button></div>`).join("");
+      $("indexList").querySelectorAll("[data-index-edit]").forEach(button => button.onclick = () => openIndexEditor(button.dataset.indexEdit));
+      $("indexList").querySelectorAll("[data-index-delete]").forEach(button => button.onclick = () => openIndexDelete(button.dataset.indexDelete));
+    }
+    function openIndexManager() {
+      $("indexEditor").hidden = true;
+      $("indexDelete").hidden = true;
+      renderIndexList();
+      $("indexDialog").showModal();
+    }
+    function openIndexEditor(id = "") {
+      const owner = ownerCatalog(project())[id];
+      $("indexDelete").hidden = true;
+      $("indexEditor").hidden = false;
+      $("indexEditId").value = id;
+      $("indexName").value = owner?.label || "";
+      $("indexColor").value = owner?.color || "#1769aa";
+      $("indexTwoColors").checked = Boolean(owner?.secondaryColor);
+      $("indexSecondaryColor").value = owner?.secondaryColor || "#e20074";
+      $("indexSecondaryColor").disabled = !$("indexTwoColors").checked;
+      $("indexName").focus();
+    }
+    function openIndexDelete(id) {
+      const owners = ownerCatalog(project());
+      const alternatives = Object.entries(owners).filter(([key]) => key !== id);
+      if (!owners[id] || !alternatives.length) return;
+      $("indexEditor").hidden = true;
+      $("indexDelete").hidden = false;
+      $("indexDeleteId").value = id;
+      const count = indexActivities(id).length;
+      $("indexDeleteText").textContent = count ? `Excluir ${owners[id].label}? Escolha o índice que receberá ${count} atividade(s).` : `Excluir ${owners[id].label}?`;
+      $("indexReplacement").parentElement.hidden = !count;
+      $("indexReplacement").innerHTML = alternatives.map(([key, owner]) => `<option value="${escapeHtml(key)}">${escapeHtml(owner.label)}</option>`).join("");
+      if (count) $("indexReplacement").selectedIndex = 0;
+    }
+    function saveOwnerDefinition(id, label, color, secondaryColor) {
+      if (!label) return "";
+      const owners = project().owners;
+      if (owners.some(owner => owner.id !== id && owner.label.toLocaleLowerCase("pt-BR") === label.toLocaleLowerCase("pt-BR"))) {
+        notify("Já existe um índice com esse nome.");
+        return "";
+      }
+      const existing = owners.find(owner => owner.id === id);
+      if (existing) Object.assign(existing, {label, color, secondaryColor});
+      else {
+        id = `custom-${crypto.randomUUID()}`;
+        owners.push({id, label, color, secondaryColor});
+      }
+      markDirty(); renderTimeline();
+      return id;
+    }
+    function deleteOwnerDefinition(id, replacement) {
+      const owners = ownerCatalog(project());
+      if (id === replacement || !Object.hasOwn(owners, id) || !Object.hasOwn(owners, replacement)) return false;
+      indexActivities(id).forEach(activity => { activity.owner = replacement; });
+      project().owners = project().owners.filter(owner => owner.id !== id);
+      markDirty(); renderTimeline();
+      return true;
     }
     function render() {
       const p=syncProjectRange(project()); const first=dateFromInput(p.startDate); const last=dateFromInput(p.endDate); const durationWeeks=durationWeeksForRange(p.startDate,p.endDate);
@@ -755,9 +877,12 @@
       if (typeof source.startDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(source.startDate)) throw new Error("Data inicial inválida");
       const endDate = /^\d{4}-\d{2}-\d{2}$/.test(source.endDate || "") ? source.endDate : deriveEndDate(source.startDate, source.weeks);
       if (dateFromInput(endDate) < dateFromInput(source.startDate)) throw new Error("Período inválido");
-      const weeks = clamp(timelineWeeksForRange(source.startDate, endDate), 1, 104);
+      const weeks = timelineWeeksForRange(source.startDate, endDate);
+      if (weeks > MAX_PROJECT_WEEKS) throw new Error("Período excede o limite de semanas");
       const maxDay=Math.max(0,timelineDayCount({startDate:source.startDate,endDate})-1);
-      const owners = normalizeOwnerList(source.owners),ownerOverrides=normalizeOwnerOverrides(source.ownerOverrides); const importedOwnerIds = new Set([...Object.keys(OWNERS), ...owners.map(owner => owner.id)]);
+      const ownerData = {owners: source.owners, ownerOverrides: source.ownerOverrides, ownerCatalogVersion: source.ownerCatalogVersion};
+      initializeOwners(ownerData);
+      const owners = ownerData.owners, importedOwners = ownerCatalog(ownerData);
       const modules = source.modules.map((module, moduleIndex) => {
         if (!module || typeof module !== "object" || !Array.isArray(module.activities)) throw new Error("Módulo inválido");
         return {
@@ -772,7 +897,7 @@
             const endDay=Number.isFinite(Number(activity?.endDay))?clamp(Number(activity.endDay),-1,maxDay):(legacyEnd<legacyStart?-1:clamp((legacyEnd+1)*7-1,-1,maxDay));
             const ranges=normalizeDayRanges(Array.isArray(activity?.ranges)?activity.ranges:(endDay<startDay?[]:[[startDay,endDay]]),maxDay),rangeStart=ranges.length?ranges[0][0]:0,rangeEnd=ranges.length?ranges.at(-1)[1]:-1;
             const completed=Boolean(activity?.completed);
-            return {id:crypto.randomUUID(),name:String(activity?.name||"Atividade sem nome"),type:TYPES[activity?.type]?activity.type:"detail",owner:importedOwnerIds.has(activity?.owner)?activity.owner:inferOwner(activity),critical:Boolean(activity?.critical)&&!completed,completed,color:/^#[0-9a-f]{6}$/i.test(activity?.color||"")?activity.color:undefined,ranges,startDay:rangeStart,endDay:rangeEnd,start:rangeEnd<rangeStart?0:Math.floor(rangeStart/7),end:rangeEnd<rangeStart?-1:Math.floor(rangeEnd/7)};
+            return {id:crypto.randomUUID(),name:String(activity?.name||"Atividade sem nome"),type:TYPES[activity?.type]?activity.type:"detail",owner:resolveOwner(activity, importedOwners),critical:Boolean(activity?.critical)&&!completed,completed,color:/^#[0-9a-f]{6}$/i.test(activity?.color||"")?activity.color:undefined,ranges,startDay:rangeStart,endDay:rangeEnd,start:rangeEnd<rangeStart?0:Math.floor(rangeStart/7),end:rangeEnd<rangeStart?-1:Math.floor(rangeEnd/7)};
           })
         };
       });
@@ -785,7 +910,7 @@
         version: String(source.version || "V1"),
         risk: String(source.risk || ""),
         owners,
-        ownerOverrides,
+        ownerCatalogVersion: 1,
         modules
       };
     }
@@ -795,7 +920,7 @@
       if (!$('endDate').value) { $('endDate').setCustomValidity('Selecione uma data final.'); $('endDate').reportValidity(); $('endDate').value=p.endDate; return; }
       if (dateFromInput($("endDate").value) < dateFromInput($("startDate").value)) { $('endDate').setCustomValidity('A data final deve ser igual ou posterior à data inicial.'); $('endDate').reportValidity(); setInputs(); return; }
       const weeks=timelineWeeksForRange($("startDate").value,$("endDate").value);
-      if (weeks>104) { $('endDate').setCustomValidity('Selecione um período de até 104 semanas.'); $('endDate').reportValidity(); setInputs(); return; }
+      if (weeks>MAX_PROJECT_WEEKS) { $('endDate').setCustomValidity(`Selecione um período de até ${MAX_PROJECT_WEEKS} semanas.`); $('endDate').reportValidity(); setInputs(); return; }
       $('startDate').setCustomValidity(''); $('endDate').setCustomValidity(''); p.name=$("projectName").value.trim()||"Projeto sem nome"; p.startDate=$("startDate").value; p.endDate=$("endDate").value; p.weeks=weeks; p.version=$("version").value.trim(); p.risk=$("riskText").value.trim();
       p.modules.forEach(module=>module.activities.forEach(activity=>syncActivityPrecision(activity,p))); markDirty(); render();
     }));
@@ -808,6 +933,25 @@
     $("viewMonth").onclick=()=>setTimelineView("month");
     $("viewQuarter").onclick=()=>setTimelineView("quarter");
     $("ownerFilter").onchange=event=>setOwnerFilter(event.target.value);
+    $("manageIndexesTop").onclick = openIndexManager;
+    $("addIndex").onclick = () => openIndexEditor();
+    $("indexTwoColors").onchange = () => { $("indexSecondaryColor").disabled = !$("indexTwoColors").checked; };
+    $("saveIndex").onclick = () => {
+      const name = $("indexName").value.trim();
+      if (!name) { $("indexName").focus(); return; }
+      if (saveOwnerDefinition($("indexEditId").value, name, $("indexColor").value, $("indexTwoColors").checked ? $("indexSecondaryColor").value : undefined)) {
+        $("indexEditor").hidden = true;
+        renderIndexList();
+      }
+    };
+    $("cancelIndexDelete").onclick = () => { $("indexDelete").hidden = true; };
+    $("confirmIndexDelete").onclick = () => {
+      if (deleteOwnerDefinition($("indexDeleteId").value, $("indexReplacement").value)) {
+        $("indexDelete").hidden = true;
+        renderIndexList();
+        notify("Índice excluído.");
+      }
+    };
     $("decreaseActivityWidth").onclick=()=>setActivityLabelWidth(activityLabelWidth-40);
     $("increaseActivityWidth").onclick=()=>setActivityLabelWidth(activityLabelWidth+40);
     function setSidebarCollapsed(collapsed) { $("workspace").classList.toggle("sidebar-collapsed",collapsed); $("sidebarToggle").setAttribute("aria-expanded",String(!collapsed)); $("sidebarToggle").setAttribute("aria-label",collapsed?"Exibir painel lateral":"Recolher painel lateral"); $("sidebarToggle").title=collapsed?"Exibir painel lateral":"Recolher painel lateral"; localStorage.setItem("cronograma-sidebar-collapsed",String(collapsed)); }
@@ -830,16 +974,8 @@
       if(!label){$("newOwnerName").focus();notify("Informe o nome do responsável.");return;}
       const owners=ownerCatalog(project()); const duplicate=Object.entries(owners).find(([id,owner])=>id!==editId&&owner.label.toLocaleLowerCase("pt-BR")===label.toLocaleLowerCase("pt-BR"));
       if(duplicate){populateOwnerOptions(duplicate[0]);$("customOwnerFields").hidden=true;notify("Esse responsável já existe e foi selecionado.");return;}
-      let selectedId=editId;
-      if(editId&&OWNERS[editId]){
-        const overrides=normalizeOwnerOverrides(project().ownerOverrides),standard=OWNERS[editId];
-        if(label===standard.label&&color.toLowerCase()===standard.color.toLowerCase())delete overrides[editId];else overrides[editId]={label,color};
-        project().ownerOverrides=overrides;
-      }else if(editId){
-        const custom=(project().owners||[]).find(owner=>owner.id===editId); if(custom){custom.label=label;custom.color=color;}
-      }else{
-        const owner={id:`custom-${crypto.randomUUID()}`,label,color}; project().owners=normalizeOwnerList([...(project().owners||[]),owner]); selectedId=owner.id;
-      }
+      const selectedId=saveOwnerDefinition(editId,label,color,owners[editId]?.secondaryColor);
+      if (!selectedId) return;
       populateOwnerOptions(selectedId); $("customOwnerFields").hidden=true; $("newOwnerName").value=""; $("ownerEditId").value=""; markDirty(); renderTimeline(); notify(editId?"Responsável atualizado em todas as atividades.":"Novo responsável adicionado ao índice.");
     };
     $("confirmActivity").onclick=event=>{ event.preventDefault(); const name=$("newActivityName").value.trim(),moduleId=$("activityModuleId").value,editId=$("activityEditId").value,owner=$("newActivityOwner").value; const module=project().modules.find(item=>item.id===moduleId); if(!name||!module)return; const activity=editId?module.activities.find(item=>item.id===editId):null; if(activity){activity.name=name;activity.owner=owner;}else{module.activities.push({id:crypto.randomUUID(),name,type:"detail",owner,critical:false,completed:false,ranges:[[0,0]],start:0,end:0,startDay:0,endDay:0});} $("activityDialog").close(); markDirty(); render(); notify(activity?"Atividade atualizada.":"Atividade adicionada com o responsável selecionado."); };
