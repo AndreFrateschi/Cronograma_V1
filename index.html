@@ -107,10 +107,10 @@
     }
     body.timeline-expanded { overflow: hidden; }
     .timeline-expanded .appbar, .timeline-expanded .sidebar { display: none; }
-    .timeline-expanded .main { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; padding: 10px; background: #f2f5f7; }
+    .timeline-expanded .main { position: fixed; inset: 0; z-index: 10; display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); padding: 4px 4px 0; background: #f2f5f7; }
     .timeline-expanded .main .summary, .timeline-expanded .main .riskbar { display: none; }
-    .timeline-expanded .view-toolbar { flex: 0 0 auto; }
-    .timeline-expanded .main .timeline-shell { flex: 1 1 0; min-height: 0; max-height: none; }
+    .timeline-expanded .view-toolbar { margin-bottom: 4px; }
+    .timeline-expanded .main .timeline-shell { min-width: 0; min-height: 0; max-height: none; }
     .timeline { min-width: calc(var(--label) + var(--weeks) * var(--week)); }
     .timeline-row { display: grid; grid-template-columns: var(--label) repeat(var(--weeks), var(--week)); min-height: 36px; border-bottom: 1px solid #d9e2e7; }
     .timeline-row > * { min-width: 0; border-right: 1px solid #d9e2e7; }
