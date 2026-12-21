@@ -89,6 +89,7 @@
     .riskbar button { border: 0; padding: 1px 5px; background: transparent; color: #fff; font-size: 16px; }
     .view-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 7px; }
     .view-switch { display: inline-flex; align-items: center; padding: 3px; border: 1px solid #bdc9d0; border-radius: 5px; background: #fff; }
+    .view-switch[aria-label="Escala de tempo"] { flex-wrap: wrap; max-width: 100%; }
     .view-option { min-height: 28px; border: 0; border-radius: 3px; padding: 4px 11px; background: transparent; color: #536670; font-size: 12px; font-weight: 700; }
     .view-option:hover { background: #edf3f6; }
     .view-option[aria-pressed="true"] { background: #1769aa; color: #fff; }
@@ -139,6 +140,8 @@
     .timeline-row.activity:nth-child(even) .slot, .timeline-row.activity:nth-child(even) .sticky-label { background-color: #f2f7f9; }
     .slot.active::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #fff; }
     .slot.active { background: var(--activity-fill, var(--activity-color)) !important; }
+    .slot.active.partial { background: repeating-linear-gradient(135deg, transparent 0 5px, rgba(127,127,127,.32) 5px 9px), var(--activity-fill, var(--activity-color)) !important; }
+    .slot.active.partial::after { background: transparent; border: 1px solid #fff; }
     .slot:hover { box-shadow: inset 0 0 0 2px #2a8fb9; }
     .slot.holiday-column:not(.active) { background: #fff8eb !important; }
     .add-activity-row { display: grid; grid-template-columns: var(--label) 1fr; min-height: 38px; border-bottom: 1px solid #d9e2e7; }
@@ -358,6 +361,8 @@
           <button class="view-option" id="viewWeek" type="button" aria-pressed="true">Semanal</button>
           <button class="view-option" id="viewMonth" type="button" aria-pressed="false">Mensal</button>
           <button class="view-option" id="viewQuarter" type="button" aria-pressed="false">Trimestral</button>
+          <button class="view-option" id="viewSemester" type="button" aria-pressed="false">Semestral</button>
+          <button class="view-option" id="viewYear" type="button" aria-pressed="false">Anual</button>
         </div>
       </section>
       <section class="timeline-shell" aria-label="Cronograma semanal"><div class="timeline" id="timeline"></div></section>
@@ -462,6 +467,14 @@
     };
     const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
     const MAX_PROJECT_WEEKS = 520;
+    const TIMELINE_VIEWS = {
+      day: {button:"viewDay",label:"Dia",aria:"diário",width:46},
+      week: {button:"viewWeek",label:"Semana ISO",aria:"semanal",width:68},
+      month: {button:"viewMonth",label:"Mês",aria:"mensal",width:106},
+      quarter: {button:"viewQuarter",label:"Trimestre",aria:"trimestral",width:154},
+      semester: {button:"viewSemester",label:"Semestre",aria:"semestral",width:154},
+      year: {button:"viewYear",label:"Ano",aria:"anual",width:154}
+    };
     const NATIONAL_HOLIDAYS = [
       [0,1,"Confraternização Universal"],[3,21,"Tiradentes"],[4,1,"Dia Mundial do Trabalho"],
       [8,7,"Independência do Brasil"],[9,12,"Nossa Senhora Aparecida"],[10,2,"Finados"],
@@ -498,7 +511,7 @@
     let dirtyTimer;
     let ownerFilter = "";
     let ownerFilterProjectId = currentId;
-    let timelineView = ["day","week","month","quarter"].includes(localStorage.getItem("cronograma-timeline-view")) ? localStorage.getItem("cronograma-timeline-view") : "week";
+    let timelineView = Object.hasOwn(TIMELINE_VIEWS,localStorage.getItem("cronograma-timeline-view")) ? localStorage.getItem("cronograma-timeline-view") : "week";
     let activityLabelWidth = clamp(Number(localStorage.getItem("cronograma-activity-width")) || 300, 220, 620);
 
     function setTheme(theme) {
@@ -531,9 +544,11 @@
     function dateFromInput(value) { return new Date(value + "T12:00:00"); }
     function toInputDate(date) { return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`; }
     function deriveEndDate(startDate, weeks) { return toInputDate(addDays(monday(startDate), (clamp(Number(weeks)||18, 1, MAX_PROJECT_WEEKS) * 7) - 1)); }
-    function timelineWeeksForRange(startDate, endDate) { return Math.ceil(((dateFromInput(endDate) - monday(startDate)) / 86400000 + 1) / 7); }
-    function durationWeeksForRange(startDate, endDate) { return Math.ceil(((dateFromInput(endDate) - dateFromInput(startDate)) / 86400000 + 1) / 7); }
-    function timelineDayCount(item) { return Math.floor((dateFromInput(item.endDate)-monday(item.startDate))/86400000)+1; }
+    function calendarDayIndex(date) { return Date.UTC(date.getFullYear(),date.getMonth(),date.getDate()) / 86400000; }
+    function calendarDaysBetween(first,last) { return calendarDayIndex(last)-calendarDayIndex(first); }
+    function timelineWeeksForRange(startDate, endDate) { return Math.ceil((calendarDaysBetween(monday(startDate),dateFromInput(endDate))+1)/7); }
+    function durationWeeksForRange(startDate, endDate) { return Math.ceil((calendarDaysBetween(dateFromInput(startDate),dateFromInput(endDate))+1)/7); }
+    function timelineDayCount(item) { return calendarDaysBetween(monday(item.startDate),dateFromInput(item.endDate))+1; }
     function normalizeDayRanges(ranges,maxDay) {
       const normalized=(Array.isArray(ranges)?ranges:[]).map(range=>Array.isArray(range)?range:[range?.start,range?.end]).filter(range=>Number.isFinite(Number(range[0]))&&Number.isFinite(Number(range[1]))).map(range=>[clamp(Math.min(Number(range[0]),Number(range[1])),0,maxDay),clamp(Math.max(Number(range[0]),Number(range[1])),0,maxDay)]).sort((a,b)=>a[0]-b[0]);
       return normalized.reduce((merged,range)=>{const last=merged.at(-1);if(last&&range[0]<=last[1]+1)last[1]=Math.max(last[1],range[1]);else merged.push(range);return merged;},[]);
@@ -547,9 +562,10 @@
       return activity;
     }
     function activityOverlapsPeriod(activity,startDay,endDay) { return (activity.ranges||[]).some(range=>range[0]<=endDay&&range[1]>=startDay); }
+    function activityCoversPeriod(activity,startDay,endDay) { return (activity.ranges||[]).some(range=>range[0]<=startDay&&range[1]>=endDay); }
     function toggleActivityPeriod(activity,startDay,endDay,item) {
       syncActivityPrecision(activity,item); const maxDay=Math.max(0,timelineDayCount(item)-1),from=clamp(startDay,0,maxDay),to=clamp(endDay,0,maxDay);
-      if(activityOverlapsPeriod(activity,from,to))activity.ranges=activity.ranges.flatMap(([start,end])=>{if(end<from||start>to)return [[start,end]];const parts=[];if(start<from)parts.push([start,from-1]);if(end>to)parts.push([to+1,end]);return parts;});
+      if(activityCoversPeriod(activity,from,to))activity.ranges=activity.ranges.flatMap(([start,end])=>{if(end<from||start>to)return [[start,end]];const parts=[];if(start<from)parts.push([start,from-1]);if(end>to)parts.push([to+1,end]);return parts;});
       else activity.ranges=normalizeDayRanges([...activity.ranges,[from,to]],maxDay);
       syncActivityPrecision(activity,item);
     }
@@ -624,8 +640,8 @@
       const rangeStart=dateFromInput(p.startDate),rangeEnd=dateFromInput(p.endDate),timelineStart=monday(p.startDate),periods=[];
       const addPeriod=(calendarStart,calendarEnd,label,ariaLabel,groupKey,groupLabel)=>{
         const first=calendarStart>rangeStart?calendarStart:rangeStart,last=calendarEnd<rangeEnd?calendarEnd:rangeEnd;
-        const startWeek=clamp(Math.floor((first-timelineStart)/(86400000*7)),0,p.weeks-1),endWeek=clamp(Math.floor((last-timelineStart)/(86400000*7)),0,p.weeks-1);
-        const startDay=Math.floor((first-timelineStart)/86400000),endDay=Math.floor((last-timelineStart)/86400000);
+        const startDay=calendarDaysBetween(timelineStart,first),endDay=calendarDaysBetween(timelineStart,last);
+        const startWeek=clamp(Math.floor(startDay/7),0,p.weeks-1),endWeek=clamp(Math.floor(endDay/7),0,p.weeks-1);
         periods.push({first,last,startDay,endDay,startWeek,endWeek,label,ariaLabel,groupKey,groupLabel,...businessInfoBetween(first,last)});
       };
       if(mode==="day"){
@@ -634,9 +650,17 @@
         for(let index=0;index<p.weeks;index++){const start=addDays(timelineStart,index*7);addPeriod(start,addDays(start,6),`S${isoWeek(start)}<br>${String(start.getDate()).padStart(2,"0")}/${String(start.getMonth()+1).padStart(2,"0")}`,`Semana ${isoWeek(start)}`,`${start.getFullYear()}-${start.getMonth()}`,`${monthName(start)} ${start.getFullYear()}`);}
       }else if(mode==="month"){
         monthsBetween(rangeStart,rangeEnd).forEach(month=>{const last=new Date(month.getFullYear(),month.getMonth()+1,0,12);addPeriod(month,last,shortMonth(month),`${monthName(month)} de ${month.getFullYear()}`,String(month.getFullYear()),String(month.getFullYear()));});
-      }else if(mode==="quarter"){
-        const cursor=new Date(rangeStart.getFullYear(),Math.floor(rangeStart.getMonth()/3)*3,1,12);
-        while(cursor<=rangeEnd){const quarter=Math.floor(cursor.getMonth()/3)+1,last=new Date(cursor.getFullYear(),cursor.getMonth()+3,0,12);addPeriod(new Date(cursor),last,`T${quarter}<br>${shortMonth(cursor)}–${shortMonth(last)}`,`${quarter}º trimestre de ${cursor.getFullYear()}`,String(cursor.getFullYear()),String(cursor.getFullYear()));cursor.setMonth(cursor.getMonth()+3);}
+      }else if(["quarter","semester","year"].includes(mode)){
+        const size=mode==="quarter"?3:mode==="semester"?6:12;
+        const cursor=new Date(rangeStart.getFullYear(),Math.floor(rangeStart.getMonth()/size)*size,1,12);
+        while(cursor<=rangeEnd){
+          const year=cursor.getFullYear(),index=Math.floor(cursor.getMonth()/size)+1;
+          const last=new Date(year,cursor.getMonth()+size,0,12);
+          const label=mode==="year"?String(year):`${mode==="quarter"?"T":"S"}${index}<br>${shortMonth(cursor)}–${shortMonth(last)}`;
+          const aria=mode==="year"?`Ano ${year}`:`${index}º ${mode==="quarter"?"trimestre":"semestre"} de ${year}`;
+          addPeriod(new Date(cursor),last,label,aria,String(year),String(year));
+          cursor.setMonth(cursor.getMonth()+size);
+        }
       }
       return periods;
     }
@@ -704,10 +728,10 @@
       renderTimeline();
     }
     function renderTimeline() {
-      const p=project(),owners=ownerCatalog(p),periods=timelinePeriods(p,timelineView),timeline=$("timeline"),columnWidth=timelineView==="day"?46:timelineView==="week"?68:timelineView==="month"?106:154;
+      const p=project(),owners=ownerCatalog(p),periods=timelinePeriods(p,timelineView),timeline=$("timeline"),columnWidth=TIMELINE_VIEWS[timelineView].width;
       renderOwnerFilter(p, owners);
       document.documentElement.style.setProperty("--weeks",periods.length); document.documentElement.style.setProperty("--week",`${columnWidth}px`);
-      const scaleLabel=timelineView==="day"?"Dia":timelineView==="week"?"Semana ISO":timelineView==="month"?"Mês":"Trimestre";
+      const scaleLabel=TIMELINE_VIEWS[timelineView].label;
       const groups=periodSegments(periods).map(segment=>`<div class="month" style="grid-column:${segment.start+2} / span ${segment.count}">${escapeHtml(segment.label)}</div>`).join("");
       let html=`<div class="timeline-row month-row"><div class="sticky-label"></div>${groups}</div>`;
       html+=`<div class="timeline-row week-row"><div class="sticky-label">Atividade / ${scaleLabel}</div>${periods.map(period=>`<div class="week-head">${period.label}</div>`).join("")}</div>`;
@@ -720,7 +744,7 @@
             const ownerKey = resolveOwner(activity, owners); const owner = owners[ownerKey];
             const status=activity.completed?"completed":activity.critical?"critical":"normal";
             const statusAction=status==="normal"?"Marcar como atividade crítica":status==="critical"?"Marcar atividade como concluída":"Remover marcação de conclusão";
-            html += `<div class="timeline-row activity ${status==="critical"?"is-critical":status==="completed"?"is-completed":""}" style="--module-color:${module.color};--activity-color:${owner.color};--activity-fill:${owner.fill}"><div class="sticky-label activity-label"><button class="activity-code ${status}" data-activity-status="${module.id}|${activity.id}" aria-pressed="${status!=="normal"}" title="${statusAction}" aria-label="${statusAction}"><span>${escapeHtml(module.code)}</span><i class="critical-mark" aria-hidden="true">!</i><i class="completion-mark" aria-hidden="true">✓</i></button><input class="activity-name" data-name="${module.id}|${activity.id}" value="${escapeHtml(activity.name)}" title="${escapeHtml(activity.name)}" aria-label="Nome da atividade"><span class="activity-actions"><button class="move-activity" data-move-activity="${module.id}|${activity.id}|-1" title="Mover para cima" aria-label="Mover atividade para cima" ${activityIndex===0?"disabled":""}>↑</button><button class="move-activity" data-move-activity="${module.id}|${activity.id}|1" title="Mover para baixo" aria-label="Mover atividade para baixo" ${activityIndex===activities.length-1?"disabled":""}>↓</button><button class="edit-activity" data-edit-activity="${module.id}|${activity.id}" title="Editar atividade" aria-label="Editar atividade">✎</button><button class="remove-activity" data-remove="${module.id}|${activity.id}" title="Excluir atividade" aria-label="Excluir atividade">×</button></span></div>${periods.map(period=>{const active=activityOverlapsPeriod(activity,period.startDay,period.endDay);return `<button class="slot ${active?"active":""} ${period.holidays.length?"holiday-column":""}" data-slot="${module.id}|${activity.id}|${period.startDay}|${period.endDay}" aria-label="${escapeHtml(period.ariaLabel)}: ${active?"ativa":"inativa"}; ${escapeHtml(owner.label)}"></button>`;}).join("")}</div>`;
+            html += `<div class="timeline-row activity ${status==="critical"?"is-critical":status==="completed"?"is-completed":""}" style="--module-color:${module.color};--activity-color:${owner.color};--activity-fill:${owner.fill}"><div class="sticky-label activity-label"><button class="activity-code ${status}" data-activity-status="${module.id}|${activity.id}" aria-pressed="${status!=="normal"}" title="${statusAction}" aria-label="${statusAction}"><span>${escapeHtml(module.code)}</span><i class="critical-mark" aria-hidden="true">!</i><i class="completion-mark" aria-hidden="true">✓</i></button><input class="activity-name" data-name="${module.id}|${activity.id}" value="${escapeHtml(activity.name)}" title="${escapeHtml(activity.name)}" aria-label="Nome da atividade"><span class="activity-actions"><button class="move-activity" data-move-activity="${module.id}|${activity.id}|-1" title="Mover para cima" aria-label="Mover atividade para cima" ${activityIndex===0?"disabled":""}>↑</button><button class="move-activity" data-move-activity="${module.id}|${activity.id}|1" title="Mover para baixo" aria-label="Mover atividade para baixo" ${activityIndex===activities.length-1?"disabled":""}>↓</button><button class="edit-activity" data-edit-activity="${module.id}|${activity.id}" title="Editar atividade" aria-label="Editar atividade">✎</button><button class="remove-activity" data-remove="${module.id}|${activity.id}" title="Excluir atividade" aria-label="Excluir atividade">×</button></span></div>${periods.map(period=>{const active=activityOverlapsPeriod(activity,period.startDay,period.endDay), partial=active&&!activityCoversPeriod(activity,period.startDay,period.endDay);const state=partial?"parcialmente ativa":active?"ativa":"inativa";const title=partial?"Período parcialmente marcado. Clique para completar.":active?"Clique para desmarcar este período.":"Clique para marcar este período.";return `<button class="slot ${active?"active":""} ${partial?"partial":""} ${period.holidays.length?"holiday-column":""}" data-slot="${module.id}|${activity.id}|${period.startDay}|${period.endDay}" title="${title}" aria-label="${escapeHtml(period.ariaLabel)}: ${state}; ${escapeHtml(owner.label)}"></button>`;}).join("")}</div>`;
           });
           html += `<div class="add-activity-row"><div class="sticky-label"><button class="btn" data-add="${module.id}">＋ Adicionar atividade</button></div><div></div></div>`;
         }
@@ -927,11 +951,14 @@
     $("saveProject").onclick=()=>save(true);
     $("lightTheme").onclick=()=>setTheme("light");
     $("darkTheme").onclick=()=>setTheme("dark");
-    function setTimelineView(mode,shouldRender=true) { timelineView=["day","week","month","quarter"].includes(mode)?mode:"week"; localStorage.setItem("cronograma-timeline-view",timelineView); $("viewDay").setAttribute("aria-pressed",String(timelineView==="day")); $("viewWeek").setAttribute("aria-pressed",String(timelineView==="week")); $("viewMonth").setAttribute("aria-pressed",String(timelineView==="month")); $("viewQuarter").setAttribute("aria-pressed",String(timelineView==="quarter")); const labels={day:"Cronograma diário",week:"Cronograma semanal",month:"Cronograma mensal",quarter:"Cronograma trimestral"}; document.querySelector(".timeline-shell").setAttribute("aria-label",labels[timelineView]); if(shouldRender)renderTimeline(); }
-    $("viewDay").onclick=()=>setTimelineView("day");
-    $("viewWeek").onclick=()=>setTimelineView("week");
-    $("viewMonth").onclick=()=>setTimelineView("month");
-    $("viewQuarter").onclick=()=>setTimelineView("quarter");
+    function setTimelineView(mode,shouldRender=true) {
+      timelineView=Object.hasOwn(TIMELINE_VIEWS,mode)?mode:"week";
+      localStorage.setItem("cronograma-timeline-view",timelineView);
+      Object.entries(TIMELINE_VIEWS).forEach(([key,view])=>$(view.button).setAttribute("aria-pressed",String(timelineView===key)));
+      document.querySelector(".timeline-shell").setAttribute("aria-label",`Cronograma ${TIMELINE_VIEWS[timelineView].aria}`);
+      if(shouldRender)renderTimeline();
+    }
+    Object.entries(TIMELINE_VIEWS).forEach(([key,view])=>$(view.button).onclick=()=>setTimelineView(key));
     $("ownerFilter").onchange=event=>setOwnerFilter(event.target.value);
     $("closeIndexManager").onclick = () => $("indexDialog").close();
     $("addIndex").onclick = () => openIndexEditor();
