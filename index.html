@@ -352,7 +352,7 @@
           <button class="view-option width-option" id="decreaseActivityWidth" type="button" title="Diminuir coluna de atividades" aria-label="Diminuir coluna de atividades">−</button>
           <button class="view-option width-option" id="increaseActivityWidth" type="button" title="Aumentar coluna de atividades" aria-label="Aumentar coluna de atividades">＋</button>
         </div>
-        <div class="owner-filter"><label for="ownerFilter">Filtrar por índice</label><select id="ownerFilter"><option value="">Todos os responsáveis</option></select><button class="btn" id="manageIndexesTop" type="button">Gerenciar índices</button></div>
+        <div class="owner-filter"><label for="ownerFilter">Filtrar por índice</label><select id="ownerFilter"><option value="">Todos os responsáveis</option></select></div>
         <div class="view-switch" role="group" aria-label="Escala de tempo">
           <button class="view-option" id="viewDay" type="button" aria-pressed="false">Diário</button>
           <button class="view-option" id="viewWeek" type="button" aria-pressed="true">Semanal</button>
@@ -933,7 +933,6 @@
     $("viewMonth").onclick=()=>setTimelineView("month");
     $("viewQuarter").onclick=()=>setTimelineView("quarter");
     $("ownerFilter").onchange=event=>setOwnerFilter(event.target.value);
-    $("manageIndexesTop").onclick = openIndexManager;
     $("closeIndexManager").onclick = () => $("indexDialog").close();
     $("addIndex").onclick = () => openIndexEditor();
     $("indexTwoColors").onchange = () => { $("indexSecondaryColor").disabled = !$("indexTwoColors").checked; };
