@@ -44,10 +44,10 @@
     .btn-dark:hover { background: rgba(255,255,255,.1); }
     .btn-danger { border-color: #e4b4b4; color: #a62323; }
     .icon { width: 18px; text-align: center; font-size: 16px; line-height: 1; }
-    .workspace { display: grid; grid-template-columns: 286px minmax(0, 1fr); min-height: calc(100vh - 58px); }
+    .workspace { display: grid; grid-template-columns: 286px minmax(0, 1fr); height: calc(100vh - 58px); height: calc(100dvh - 58px); min-height: 0; }
     .workspace.sidebar-collapsed { grid-template-columns: minmax(0, 1fr); }
     .workspace.sidebar-collapsed .sidebar { display: none; }
-    .sidebar { min-width: 0; padding: 18px; background: #e8eef1; border-right: 1px solid #cbd6dc; overflow-x: hidden; overflow-y: auto; }
+    .sidebar { min-width: 0; min-height: 0; padding: 18px; background: #e8eef1; border-right: 1px solid #cbd6dc; overflow-x: hidden; overflow-y: auto; }
     .sidebar-fields, .sidebar .field, .holiday-check, .side-actions { min-width: 0; max-width: 100%; }
     .side-title { margin: 0 0 15px; display: flex; align-items: center; justify-content: space-between; font-size: 15px; }
     .field { display: grid; gap: 6px; margin-bottom: 13px; }
@@ -75,7 +75,8 @@
     .project-item.active { background: #fff; border-color: #1b83ad; box-shadow: inset 3px 0 #1b83ad; }
     .project-item strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
     .project-item span { color: var(--muted); font-size: 11px; }
-    .main { min-width: 0; padding: 13px 16px 16px; overflow: hidden; }
+    .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 13px 16px 8px; overflow: hidden; }
+    .main > :not(.timeline-shell) { flex: 0 0 auto; }
     .summary { display: flex; align-items: stretch; justify-content: space-between; gap: 14px; margin-bottom: 9px; }
     .summary-copy h1 { margin: 0 0 2px; font-size: 18px; line-height: 1.2; }
     .summary-copy p { margin: 0; color: var(--muted); font-size: 12px; }
@@ -101,13 +102,10 @@
     .owner-filter { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--muted); font-size: 12px; font-weight: 700; }
     .owner-filter select { min-width: 0; max-width: min(260px, 100%); padding: 7px 9px; border: 1px solid #bdc9d0; border-radius: 5px; background: #fff; color: var(--ink); font: inherit; }
     .owner-filter select:focus-visible, .legend-item:focus-visible { outline: 2px solid #2a8fb9; outline-offset: 2px; }
-    .timeline-shell { border: 1px solid #bfcbd2; background: #fff; overflow: auto; max-height: calc(100vh - 190px); }
-    @media screen and (min-width: 981px) {
-      .main:has(.riskbar[hidden]) .timeline-shell { max-height: calc(100vh - 150px); }
-    }
+    .timeline-shell { flex: 1 1 0; min-width: 0; min-height: 0; border: 1px solid #bfcbd2; background: #fff; overflow: auto; }
     body.timeline-expanded { overflow: hidden; }
     .timeline-expanded .appbar, .timeline-expanded .sidebar { display: none; }
-    .timeline-expanded .main { position: fixed; inset: 0; z-index: 10; display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); padding: 4px 4px 0; background: #f2f5f7; }
+    .timeline-expanded .main { position: fixed; inset: 0; z-index: 10; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); height: auto; padding: 4px 4px 0; background: #f2f5f7; }
     .timeline-expanded .main .summary, .timeline-expanded .main .riskbar { display: none; }
     .timeline-expanded .view-toolbar { margin-bottom: 4px; }
     .timeline-expanded .main .timeline-shell { min-width: 0; min-height: 0; max-height: none; }
@@ -158,10 +156,11 @@
     .slot.holiday-column:not(.active) { background: #fff8eb !important; }
     .add-activity-row { display: grid; grid-template-columns: var(--label) 1fr; min-height: 38px; border-bottom: 1px solid #d9e2e7; }
     .add-activity-row .sticky-label { padding: 5px 8px; border-right: 1px solid #d9e2e7; }
-    .legend { display: flex; flex-wrap: wrap; gap: 7px 16px; padding: 11px 12px; border-top: 3px solid #243c4c; background: #fff; }
-    .legend-item { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: #536670; font-size: 11px; }
+    .legend { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; padding: 4px 8px; border: 1px solid #bfcbd2; border-top: 2px solid #243c4c; background: #fff; max-height: min(25vh, 120px); overflow: auto; }
+    .legend-item { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; padding: 4px 6px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: #536670; font-size: 11px; overflow-wrap: anywhere; }
+    .legend .btn { min-height: 28px; padding: 4px 8px; font-size: 11px; }
     .legend-item:hover, .legend-item[aria-pressed="true"] { border-color: #2a8fb9; background: rgba(42,143,185,.1); }
-    .swatch { width: 13px; height: 13px; background: var(--swatch-fill, var(--swatch)); border: 1px solid rgba(16,37,50,.14); }
+    .swatch { width: 13px; height: 13px; flex: 0 0 13px; background: var(--swatch-fill, var(--swatch)); border: 1px solid rgba(16,37,50,.14); }
     .legend-separator { width: 1px; align-self: stretch; min-height: 20px; background: #d5dfe4; }
     .business-days-table { width: 100%; border-collapse: collapse; }
     .business-days-table th, .business-days-table td { border-bottom: 1px solid #d7e0e5; padding: 10px 8px; text-align: left; }
@@ -266,13 +265,14 @@
     [data-theme="dark"] .custom-owner-fields { background: #111b21; border-color: #34454e; }
     [data-theme="dark"] .toast { background: #27617b; }
     @media (max-width: 980px) {
-      .workspace { grid-template-columns: 1fr; }
+      .workspace { grid-template-columns: 1fr; height: auto; }
       .sidebar { border-right: 0; border-bottom: 1px solid #cbd6dc; }
       .sidebar-fields { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; }
       .sidebar-fields .field { margin-bottom: 0; }
       .side-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .side-section { display: none; }
-      .timeline-shell { max-height: none; }
+      .main { height: 100vh; height: 100dvh; min-height: 360px; }
+      .timeline-expanded .main { min-height: 0; }
       .toolbar .hide-medium { display: none; }
     }
     @media (max-width: 640px) {
@@ -294,13 +294,14 @@
     }
     @media print {
       .appbar, .sidebar, .toolbar, .summary, .edit-activity, .move-activity, .remove-activity, .module-actions, .add-activity-row { display: none !important; }
-      .workspace { display: block; }
-      .main { padding: 0; }
+      .workspace { display: block; height: auto; }
+      .main { display: block; height: auto; min-height: 0; padding: 0; }
       .timeline-shell { max-height: none; overflow: visible; border: 0; }
       .timeline { transform-origin: top left; }
       .riskbar { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
       .owner-filter { display: none; }
       .fullscreen-toggle { display: none; }
+      .legend { max-height: none; overflow: visible; }
       body.timeline-expanded { overflow: visible; }
       .timeline-expanded .main { position: static; display: block; padding: 0; }
       .timeline-expanded .main .riskbar:not([hidden]) { display: flex; }
@@ -381,6 +382,7 @@
         </div>
       </section>
       <section class="timeline-shell" aria-label="Cronograma semanal"><div class="timeline" id="timeline"></div></section>
+      <footer class="legend" id="timelineLegend" aria-label="Índices e equipes"></footer>
     </main>
   </div>
 
@@ -764,8 +766,8 @@
           html += `<div class="add-activity-row"><div class="sticky-label"><button class="btn" data-add="${module.id}">＋ Adicionar atividade</button></div><div></div></div>`;
         }
       });
-      html += `<div class="legend">${Object.entries(owners).map(([id, owner]) => `<button type="button" class="legend-item" data-owner-filter="${escapeHtml(id)}" aria-pressed="${ownerFilter === id}" title="Filtrar por ${escapeHtml(owner.label)}"><i class="swatch" style="--swatch:${owner.color};--swatch-fill:${owner.fill}"></i>${escapeHtml(owner.label)}</button>`).join("")}<button class="btn" id="manageIndexesFooter" type="button">Gerenciar índices</button><button class="btn" id="addModule">＋ Adicionar módulo</button></div>`;
       timeline.innerHTML = html;
+      $("timelineLegend").innerHTML = `${Object.entries(owners).map(([id, owner]) => `<button type="button" class="legend-item" data-owner-filter="${escapeHtml(id)}" aria-pressed="${ownerFilter === id}" title="Filtrar por ${escapeHtml(owner.label)}"><i class="swatch" style="--swatch:${owner.color};--swatch-fill:${owner.fill}"></i>${escapeHtml(owner.label)}</button>`).join("")}<button class="btn" id="manageIndexesFooter" type="button">Gerenciar índices</button><button class="btn" id="addModule" type="button">＋ Adicionar módulo</button>`;
       wireTimelineEvents();
     }
     function wireTimelineEvents() {
