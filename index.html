@@ -84,10 +84,13 @@
     .metric span { display: block; color: var(--muted); font-size: 9px; text-transform: uppercase; }
     .metric strong { display: block; margin-top: 1px; font-size: 16px; }
     .riskbar { display: flex; align-items: center; gap: 8px; min-height: 32px; margin-bottom: 8px; padding: 4px 9px; color: #fff; background: var(--red); border-left: 3px solid #8f1515; }
+    .riskbar[hidden] { display: none; }
     .riskbar strong { font-size: 10px; text-transform: uppercase; }
     .riskbar span { flex: 1; }
     .riskbar button { border: 0; padding: 1px 5px; background: transparent; color: #fff; font-size: 16px; }
     .view-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 7px; }
+    .timeline-view-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; min-width: 0; max-width: 100%; }
+    .fullscreen-toggle { min-height: 34px; font-size: 12px; }
     .view-switch { display: inline-flex; align-items: center; padding: 3px; border: 1px solid #bdc9d0; border-radius: 5px; background: #fff; }
     .view-switch[aria-label="Escala de tempo"] { flex-wrap: wrap; max-width: 100%; }
     .view-option { min-height: 28px; border: 0; border-radius: 3px; padding: 4px 11px; background: transparent; color: #536670; font-size: 12px; font-weight: 700; }
@@ -99,6 +102,15 @@
     .owner-filter select { min-width: 0; max-width: min(260px, 100%); padding: 7px 9px; border: 1px solid #bdc9d0; border-radius: 5px; background: #fff; color: var(--ink); font: inherit; }
     .owner-filter select:focus-visible, .legend-item:focus-visible { outline: 2px solid #2a8fb9; outline-offset: 2px; }
     .timeline-shell { border: 1px solid #bfcbd2; background: #fff; overflow: auto; max-height: calc(100vh - 190px); }
+    @media screen and (min-width: 981px) {
+      .main:has(.riskbar[hidden]) .timeline-shell { max-height: calc(100vh - 150px); }
+    }
+    body.timeline-expanded { overflow: hidden; }
+    .timeline-expanded .appbar, .timeline-expanded .sidebar { display: none; }
+    .timeline-expanded .main { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; padding: 10px; background: #f2f5f7; }
+    .timeline-expanded .main .summary, .timeline-expanded .main .riskbar { display: none; }
+    .timeline-expanded .view-toolbar { flex: 0 0 auto; }
+    .timeline-expanded .main .timeline-shell { flex: 1 1 0; min-height: 0; max-height: none; }
     .timeline { min-width: calc(var(--label) + var(--weeks) * var(--week)); }
     .timeline-row { display: grid; grid-template-columns: var(--label) repeat(var(--weeks), var(--week)); min-height: 36px; border-bottom: 1px solid #d9e2e7; }
     .timeline-row > * { min-width: 0; border-right: 1px solid #d9e2e7; }
@@ -157,8 +169,6 @@
     .business-days-table td:nth-child(n+2), .business-days-table th:nth-child(n+2) { text-align: center; }
     .business-days-table strong { color: #116f98; font-size: 16px; }
     .business-days-note { margin: 12px 0 0; color: var(--muted); font-size: 11px; }
-    .empty-risk { color: #8a5a20; background: #fff3dc; border-left-color: #e2a336; }
-    .empty-risk strong, .empty-risk span { color: #76501f; }
     .toast { position: fixed; right: 18px; bottom: 18px; z-index: 20; max-width: 360px; padding: 11px 14px; color: #fff; background: #173747; border-radius: 5px; box-shadow: 0 8px 24px rgba(15,35,45,.24); opacity: 0; transform: translateY(12px); pointer-events: none; transition: .18s ease; }
     .toast.show { opacity: 1; transform: translateY(0); }
     dialog { width: min(520px, calc(100% - 28px)); border: 0; border-radius: 7px; padding: 0; box-shadow: 0 20px 70px rgba(20,40,50,.35); }
@@ -187,6 +197,7 @@
     .hidden-input { display: none; }
     [data-theme="dark"] { color-scheme: dark; }
     [data-theme="dark"] body { color: #e5edf1; background: #10171c; }
+    [data-theme="dark"] .timeline-expanded .main { background: #10171c; }
     [data-theme="dark"] .appbar { background: #0a151c; border-bottom-color: #26799c; }
     [data-theme="dark"] .sidebar { background: #172229; border-color: #33434c; }
     [data-theme="dark"] .side-title,
@@ -250,9 +261,6 @@
     [data-theme="dark"] .business-days-table td { border-color: #34454e; }
     [data-theme="dark"] .business-days-table th { color: #b8c7ce; background: #20313a; }
     [data-theme="dark"] .business-days-table strong { color: #62b9df; }
-    [data-theme="dark"] .empty-risk { color: #f4ce91; background: #49361d; border-left-color: #d99732; }
-    [data-theme="dark"] .empty-risk strong,
-    [data-theme="dark"] .empty-risk span { color: #f4ce91; }
     [data-theme="dark"] dialog { color: #e5edf1; background: #172229; }
     [data-theme="dark"] .dialog-actions { background: #111b21; border-color: #34454e; }
     [data-theme="dark"] .custom-owner-fields { background: #111b21; border-color: #34454e; }
@@ -292,6 +300,10 @@
       .timeline { transform-origin: top left; }
       .riskbar { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
       .owner-filter { display: none; }
+      .fullscreen-toggle { display: none; }
+      body.timeline-expanded { overflow: visible; }
+      .timeline-expanded .main { position: static; display: block; padding: 0; }
+      .timeline-expanded .main .riskbar:not([hidden]) { display: flex; }
     }
   </style>
 </head>
@@ -349,20 +361,23 @@
           <div class="metric"><span>Dias úteis</span><strong id="businessDayMetric">0</strong></div>
         </div>
       </section>
-      <section class="riskbar" id="riskBar"><strong>Risco</strong><span id="riskBarText"></span><button id="editRisk" aria-label="Editar risco">✎</button></section>
+      <section class="riskbar" id="riskBar" hidden><strong>Risco</strong><span id="riskBarText"></span><button id="editRisk" aria-label="Editar risco">✎</button></section>
       <section class="view-toolbar" aria-label="Visualização do cronograma">
         <div class="view-switch" role="group" aria-label="Largura da coluna de atividades">
           <button class="view-option width-option" id="decreaseActivityWidth" type="button" title="Diminuir coluna de atividades" aria-label="Diminuir coluna de atividades">−</button>
           <button class="view-option width-option" id="increaseActivityWidth" type="button" title="Aumentar coluna de atividades" aria-label="Aumentar coluna de atividades">＋</button>
         </div>
         <div class="owner-filter"><label for="ownerFilter">Filtrar por índice</label><select id="ownerFilter"><option value="">Todos os responsáveis</option></select></div>
-        <div class="view-switch" role="group" aria-label="Escala de tempo">
+        <div class="timeline-view-controls">
+          <button class="btn fullscreen-toggle" id="timelineFullscreen" type="button" aria-pressed="false" title="Expandir cronograma"><span aria-hidden="true">⛶</span><span id="timelineFullscreenLabel">Tela cheia</span></button>
+          <div class="view-switch" role="group" aria-label="Escala de tempo">
           <button class="view-option" id="viewDay" type="button" aria-pressed="false">Diário</button>
           <button class="view-option" id="viewWeek" type="button" aria-pressed="true">Semanal</button>
           <button class="view-option" id="viewMonth" type="button" aria-pressed="false">Mensal</button>
           <button class="view-option" id="viewQuarter" type="button" aria-pressed="false">Trimestral</button>
           <button class="view-option" id="viewSemester" type="button" aria-pressed="false">Semestral</button>
           <button class="view-option" id="viewYear" type="button" aria-pressed="false">Anual</button>
+          </div>
         </div>
       </section>
       <section class="timeline-shell" aria-label="Cronograma semanal"><div class="timeline" id="timeline"></div></section>
@@ -891,7 +906,9 @@
       const p=syncProjectRange(project()); const first=dateFromInput(p.startDate); const last=dateFromInput(p.endDate); const durationWeeks=durationWeeksForRange(p.startDate,p.endDate);
       $("barProjectName").textContent=p.name; $("barPeriod").textContent=`${formatDate(first)} a ${formatDate(last)} · ${p.version||""}`;
       $("mainProjectName").textContent=p.name; $("mainProjectMeta").textContent=`Estratégia de implantação · ${formatDate(first)} a ${formatDate(last)}`;
-      $("riskBarText").textContent=p.risk || "Nenhum risco crítico informado."; $("riskBar").classList.toggle("empty-risk",!p.risk);
+      const risk = String(p.risk || "").trim();
+      $("riskBarText").textContent = risk;
+      $("riskBar").hidden = !risk;
       $("moduleMetric").textContent=p.modules.length; const activities=p.modules.flatMap(m=>m.activities); $("activityMetric").textContent=activities.length; $("weekMetric").textContent=durationWeeks; $("goLiveMetric").textContent=activities.filter(a=>a.type==="golive").length; $("businessDayMetric").textContent=businessInfoBetween(first,last).businessDays; $("rangeSummary").textContent=`${durationWeeks} semanas entre as datas`;
       renderHolidayValidation(); renderTimeline(); renderProjectList();
     }
@@ -959,6 +976,16 @@
       if(shouldRender)renderTimeline();
     }
     Object.entries(TIMELINE_VIEWS).forEach(([key,view])=>$(view.button).onclick=()=>setTimelineView(key));
+    function setTimelineFullscreen(expanded) {
+      document.body.classList.toggle("timeline-expanded",expanded);
+      $("timelineFullscreen").setAttribute("aria-pressed",String(expanded));
+      $("timelineFullscreen").title=expanded?"Voltar à visualização normal":"Expandir cronograma";
+      $("timelineFullscreenLabel").textContent=expanded?"Sair da tela cheia":"Tela cheia";
+    }
+    $("timelineFullscreen").onclick=()=>setTimelineFullscreen(!document.body.classList.contains("timeline-expanded"));
+    document.addEventListener("keydown",event=>{
+      if(event.key==="Escape"&&document.body.classList.contains("timeline-expanded")&&!document.querySelector("dialog[open]"))setTimelineFullscreen(false);
+    });
     $("ownerFilter").onchange=event=>setOwnerFilter(event.target.value);
     $("closeIndexManager").onclick = () => $("indexDialog").close();
     $("addIndex").onclick = () => openIndexEditor();
