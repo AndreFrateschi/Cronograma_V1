@@ -482,6 +482,11 @@
       shared: { label: "Equipe A e B", color: "#e20074", secondaryColor: "#1769aa" },
       yamaha_tsystems: { label: "Equipe B e A", color: "#1769aa", secondaryColor: "#e20074" }
     };
+    const LEGACY_QUALITY_OWNERS = {
+      quality: { label: "Quality", color: "#1594df" },
+      automation: { label: "Automation", color: "#64c91a" },
+      production: { label: "Production", color: "#f5d900" }
+    };
     const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
     const MAX_PROJECT_WEEKS = 520;
     const TIMELINE_VIEWS = {
@@ -599,18 +604,30 @@
       const seen = new Set();
       return items.filter(item => item && typeof item === "object" && typeof item.id === "string" && typeof item.label === "string" && /^#[0-9a-f]{6}$/i.test(item.color || "") && !seen.has(item.id) && seen.add(item.id)).map(item => ({ id:item.id, label:item.label.trim() || "Responsável personalizado", color:item.color, secondaryColor:/^#[0-9a-f]{6}$/i.test(item.secondaryColor||"")?item.secondaryColor:undefined }));
     }
-    function normalizeOwnerOverrides(value) { const result={}; if(!value||typeof value!=="object")return result; Object.entries(value).forEach(([id,override])=>{if(OWNERS[id]&&override&&typeof override.label==="string"&&/^#[0-9a-f]{6}$/i.test(override.color||""))result[id]={label:override.label.trim()||OWNERS[id].label,color:override.color};}); return result; }
+    function normalizeOwnerOverrides(value, presets) { const result={}; if(!value||typeof value!=="object")return result; Object.entries(value).forEach(([id,override])=>{if(Object.hasOwn(presets,id)&&override&&typeof override.label==="string"&&/^#[0-9a-f]{6}$/i.test(override.color||""))result[id]={label:override.label.trim()||presets[id].label,color:override.color};}); return result; }
     function decorateOwner(owner) { return {...owner,fill:owner.secondaryColor?`linear-gradient(90deg, ${owner.color} 0 50%, ${owner.secondaryColor} 50% 100%)`:owner.color}; }
     function initializeOwners(item) {
+      const activities = (item.modules || []).flatMap(module => Array.isArray(module?.activities) ? module.activities : []);
+      const existing = normalizeOwnerList(item.owners);
+      const references = new Map(activities.filter(activity => typeof activity?.owner === "string" && activity.owner.trim()).map(activity => [activity.owner, activity]));
+      const knownOwners = {...OWNERS, ...LEGACY_QUALITY_OWNERS};
+      const overrides = normalizeOwnerOverrides(item.ownerOverrides, knownOwners);
       if (item.ownerCatalogVersion === 1) {
-        item.owners = normalizeOwnerList(item.owners);
+        item.owners = existing;
       } else {
-        const overrides = normalizeOwnerOverrides(item.ownerOverrides);
-        const existing = Array.isArray(item.owners) ? item.owners : [];
-        const specialized = ["quality", "automation", "production"].every(id => existing.some(owner => owner?.id === id));
-        const presets = specialized ? [] : Object.entries(OWNERS).map(([id, owner]) => ({id, ...owner, ...overrides[id]}));
-        item.owners = normalizeOwnerList([...presets, ...(Array.isArray(item.owners) ? item.owners : [])]);
+        const specialized = Object.keys(LEGACY_QUALITY_OWNERS).some(id => references.has(id) || existing.some(owner => owner.id === id) || Object.hasOwn(overrides,id));
+        const presets = specialized ? LEGACY_QUALITY_OWNERS : OWNERS;
+        const catalog = new Map(Object.entries(presets).map(([id, owner]) => [id, {id, ...owner, ...overrides[id]}]));
+        existing.forEach(owner => catalog.set(owner.id, owner));
+        item.owners = [...catalog.values()];
         item.ownerCatalogVersion = 1;
+      }
+      // Preserve explicit assignments even when an older export omitted their definitions.
+      for (const [id,activity] of references) {
+        if (item.owners.some(owner => owner.id === id)) continue;
+        const preset = Object.hasOwn(knownOwners,id) ? knownOwners[id] : null;
+        const override = Object.hasOwn(overrides,id) ? overrides[id] : undefined;
+        item.owners.push({id, ...(preset || {label:id, color:/^#[0-9a-f]{6}$/i.test(activity.color||"") ? activity.color : "#64748b"}), ...override});
       }
       delete item.ownerOverrides;
       if (!item.owners.length) item.owners.push({id: "unassigned", label: "Sem responsável", color: "#64748b"});
@@ -923,7 +940,7 @@
       const weeks = timelineWeeksForRange(source.startDate, endDate);
       if (weeks > MAX_PROJECT_WEEKS) throw new Error("Período excede o limite de semanas");
       const maxDay=Math.max(0,timelineDayCount({startDate:source.startDate,endDate})-1);
-      const ownerData = {owners: source.owners, ownerOverrides: source.ownerOverrides, ownerCatalogVersion: source.ownerCatalogVersion};
+      const ownerData = {owners: source.owners, ownerOverrides: source.ownerOverrides, ownerCatalogVersion: source.ownerCatalogVersion, modules: source.modules};
       initializeOwners(ownerData);
       const owners = ownerData.owners, importedOwners = ownerCatalog(ownerData);
       const modules = source.modules.map((module, moduleIndex) => {
